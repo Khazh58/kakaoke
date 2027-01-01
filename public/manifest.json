@@ -1,9 +1,10 @@
 {
-  "name": "Karaoke Link",
+  "name": "Karaoke Link Wireless Mixer",
   "short_name": "Karaoke Link",
   "start_url": "/",
+  "scope": "/",
   "display": "standalone",
   "background_color": "#0b1220",
   "theme_color": "#101827",
-  "description": "Micro karaoke không dây qua WebRTC"
+  "description": "Wireless karaoke microphone and real-time audio mixer"
 }
