@@ -38,6 +38,7 @@ const params=new URLSearchParams(location.search);
 const role=params.get('role')==='client'?'client':'host';
 let ws=null,room=params.get('room')||'',peer=null,localStream=null,clientJoined=false;
 let hostPeers=new Map(),channels=new Map(),pendingHostIce=new Map(),earlyHostSignals=new Map(),pendingClientIce=[],peerNames=new Map();
+let joinInfo=null,micBusy=false;
 let audioCtx=null,masterGain=null,masterAnalyser=null,masterRaf=0,gateModuleReady=false;
 const iceServers=[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'}];
 
@@ -45,19 +46,20 @@ function status(id,msg){$(id).textContent=msg}
 function setView(r){const h=r==='host';$('hostView').classList.toggle('hidden',!h);$('clientView').classList.toggle('hidden',h);$('hostTab').classList.toggle('active',h);$('clientTab').classList.toggle('active',!h)}
 function wsUrl(){return (location.protocol==='https:'?'wss://':'ws://')+location.host+'/ws'}
 function send(data){if(ws&&ws.readyState===WebSocket.OPEN)ws.send(JSON.stringify(data))}
+function viewStatus(msg){status($('hostView').classList.contains('hidden')?'clientStatus':'hostStatus',msg)}
 function connectSignal(){
  ws=new WebSocket(wsUrl());
- ws.onopen=()=>{$('serverPill').textContent='SERVER ONLINE';status('techStatus','Đã kết nối signaling server.');if(role==='host')status('hostStatus','Server sẵn sàng. Nhấn Tạo phòng.');else status('clientStatus','Server sẵn sàng. Nhập mã phòng để tham gia.')};
- ws.onclose=()=>{$('serverPill').textContent='RECONNECTING';status('techStatus','Mất kết nối signaling. Đang thử lại…');setTimeout(connectSignal,2200)};
+ ws.onopen=()=>{$('serverPill').textContent='SERVER ONLINE';status('techStatus','Đã kết nối signaling server.');if(joinInfo){send({type:'join-room',...joinInfo});return}viewStatus(role==='host'?'Server sẵn sàng. Nhấn Tạo phòng.':'Server sẵn sàng. Nhập mã phòng để tham gia.')};
+ ws.onclose=()=>{clientJoined=false;if(room&&$('roomCode').textContent===room){resetHost();clearInvite();status('hostStatus','Mất kết nối, phòng cũ đã đóng. Nhấn Tạo phòng lại.')}$('serverPill').textContent='RECONNECTING';status('techStatus','Mất kết nối signaling. Đang thử lại…');setTimeout(connectSignal,2200)};
  ws.onerror=()=>{$('serverPill').textContent='SERVER ERROR'};
  ws.onmessage=async ev=>{let m;try{m=JSON.parse(ev.data)}catch{return}
   try{
-   if(m.type==='room-created'){room=m.room;updateInvite();status('hostStatus','Phòng đã tạo. Chờ người tham gia.')}
-   else if(m.type==='joined'){clientJoined=true;status('clientStatus','Đã vào phòng '+m.room+'. Bấm BẬT MICRO để gửi giọng hát.');$('micBtn').disabled=false;await makeClientPeer()}
-   else if(m.type==='peer-joined'&&role==='host'){peerNames.set(m.peerId,m.name||'Micro');await makeHostPeer(m.peerId,m.name||'Micro')}
+   if(m.type==='room-created'){resetHost();room=m.room;updateInvite();status('hostStatus','Phòng đã tạo. Chờ người tham gia.')}
+   else if(m.type==='joined'){clientJoined=true;joinInfo={room:m.room,name:$('clientName').value.trim()||'Micro'};status('clientStatus','Đã vào phòng '+m.room+'. Bấm BẬT MICRO để gửi giọng hát.');$('micBtn').disabled=false;await makeClientPeer()}
+   else if(m.type==='peer-joined'){peerNames.set(m.peerId,m.name||'Micro');await makeHostPeer(m.peerId,m.name||'Micro')}
    else if(m.type==='signal'){await handleSignal(m.from,m.data)}
-   else if(m.type==='peer-left'&&role==='host'){removeHostPeer(m.peerId)}
-   else if(m.type==='error'){status(role==='host'?'hostStatus':'clientStatus',m.message)}
+   else if(m.type==='peer-left'){removeHostPeer(m.peerId)}
+   else if(m.type==='error'){if(m.code==='host-left'||(m.code==='no-room'&&!clientJoined&&joinInfo))resetClient();viewStatus(m.message)}
   }catch(e){status('techStatus','Lỗi xử lý tín hiệu: '+e.message)}
  };
 }
@@ -66,8 +68,17 @@ function updateInvite(){
  $('roomCode').textContent=room;$('invite').value=u.toString();$('copyBtn').disabled=false;
  $('qr').innerHTML='';const img=document.createElement('img');img.alt='QR tham gia phòng';img.src='https://api.qrserver.com/v1/create-qr-code/?size=220x220&data='+encodeURIComponent(u.toString());$('qr').append(img);
 }
+function clearInvite(){room='';$('roomCode').textContent='------';$('invite').value='';$('copyBtn').disabled=true;$('qr').textContent='QR sẽ xuất hiện sau khi tạo phòng'}
+function resetHost(){for(const id of [...hostPeers.keys()])removeHostPeer(id);peerNames.clear();earlyHostSignals.clear();pendingHostIce.clear()}
+function resetClient(){
+ joinInfo=null;clientJoined=false;pendingClientIce=[];
+ if(peer){peer.onconnectionstatechange=null;peer.close();peer=null}
+ if(localStream){localStream.getTracks().forEach(t=>t.stop());localStream=null}
+ $('micBtn').disabled=true;$('micBtn').classList.add('danger');$('micBtn').classList.remove('secondary');$('micText').textContent='BẬT MICRO';$('clientMeter').style.width='0';
+ status('micStatus','Micro đang tắt. Chỉ bật sau khi tham gia phòng.');
+}
 async function ensureAudio(){
- if(!audioCtx){const C=window.AudioContext||window.webkitAudioContext;if(!C)throw new Error('Trình duyệt không hỗ trợ Web Audio API');audioCtx=new C({latencyHint:'interactive'});masterGain=audioCtx.createGain();masterGain.gain.value=1;masterAnalyser=audioCtx.createAnalyser();masterAnalyser.fftSize=256;masterGain.connect(masterAnalyser);masterAnalyser.connect(audioCtx.destination);startMasterMeter()}
+ if(!audioCtx){const C=window.AudioContext||window.webkitAudioContext;if(!C)throw new Error('Trình duyệt không hỗ trợ Web Audio API');audioCtx=new C({latencyHint:'interactive'});masterGain=audioCtx.createGain();masterGain.gain.value=Number($('masterVol').value)/100;masterAnalyser=audioCtx.createAnalyser();masterAnalyser.fftSize=256;masterGain.connect(masterAnalyser);masterAnalyser.connect(audioCtx.destination);startMasterMeter()}
  if(audioCtx.state!=='running')await audioCtx.resume();
  try{if(audioCtx.audioWorklet&&!gateModuleReady){await audioCtx.audioWorklet.addModule('/gate-processor.js');gateModuleReady=true}}catch(e){gateModuleReady=false}
 }
@@ -88,7 +99,9 @@ function makeImpulse(ctx,seconds=2.4,decay=2.4){
  return buffer;
 }
 async function attachChannel(id,name,stream){
- await ensureAudio();if(channels.has(id))return;
+ await ensureAudio();if(channels.has(id)||!hostPeers.has(id))return;
+ // Chrome chỉ đưa âm thanh WebRTC vào Web Audio khi luồng cũng được gắn vào một thẻ media (tắt tiếng)
+ const sink=new Audio();sink.muted=true;sink.srcObject=stream;sink.play().catch(()=>{});
  const ctx=audioCtx,source=ctx.createMediaStreamSource(stream);
  const input=ctx.createGain();input.gain.value=1;
  let gate,gateAnalyser=null,gateTimer=null;
@@ -109,7 +122,7 @@ async function attachChannel(id,name,stream){
  compressor.connect(echoDelay);echoDelay.connect(echoFeedback);echoFeedback.connect(echoDelay);echoDelay.connect(echoLevel);echoLevel.connect(channelGain);
  compressor.connect(convolver);convolver.connect(reverbLevel);reverbLevel.connect(channelGain);
  channelGain.connect(masterGain);
- const ch={id,name,source,input,gate,gateAnalyser,bass,treble,compressor,dry,echoDelay,echoFeedback,echoLevel,convolver,reverbLevel,channelGain,stream,gateTimer,settings:{volume:100,echo:0,reverb:0,bass:50,treble:50,gain:100,threshold:12},muted:false};
+ const ch={id,name,sink,source,input,gate,gateAnalyser,bass,treble,compressor,dry,echoDelay,echoFeedback,echoLevel,convolver,reverbLevel,channelGain,stream,gateTimer,settings:{volume:100,echo:0,reverb:0,bass:50,treble:50,gain:100,threshold:12},muted:false};
  channels.set(id,ch);if(gateAnalyser)startFallbackGate(ch);
  renderClients();status('dspStatus','DSP hoạt động: '+channels.size+' kênh micro đang xử lý.');
 }
@@ -160,11 +173,11 @@ function renderClients(){
 function hostPeerName(id){return 'Micro '+String(id).slice(0,4)}
 function removeHostPeer(id){
  const pc=hostPeers.get(id);if(pc)pc.close();hostPeers.delete(id);
- const ch=channels.get(id);if(ch){if(ch.gateTimer)clearInterval(ch.gateTimer);try{ch.source.disconnect();ch.input.disconnect();ch.gate.disconnect();ch.bass.disconnect();ch.treble.disconnect();ch.compressor.disconnect();ch.dry.disconnect();ch.echoDelay.disconnect();ch.echoFeedback.disconnect();ch.echoLevel.disconnect();ch.convolver.disconnect();ch.reverbLevel.disconnect();ch.channelGain.disconnect()}catch{}channels.delete(id)}
+ const ch=channels.get(id);if(ch){if(ch.gateTimer)clearInterval(ch.gateTimer);ch.sink.srcObject=null;try{ch.source.disconnect();ch.input.disconnect();ch.gate.disconnect();ch.bass.disconnect();ch.treble.disconnect();ch.compressor.disconnect();ch.dry.disconnect();ch.echoDelay.disconnect();ch.echoFeedback.disconnect();ch.echoLevel.disconnect();ch.convolver.disconnect();ch.reverbLevel.disconnect();ch.channelGain.disconnect()}catch{}channels.delete(id)}
  renderClients();status('dspStatus','DSP hoạt động: '+channels.size+' kênh micro.');
 }
 async function handleSignal(from,data){
- if(role==='host'){
+ if(from!=='host'){
   const pc=hostPeers.get(from);if(!pc){const q=earlyHostSignals.get(from)||[];q.push(data);earlyHostSignals.set(from,q);return}
   if(data.description){await pc.setRemoteDescription(data.description);const q=pendingHostIce.get(from)||[];pendingHostIce.delete(from);for(const c of q){try{await pc.addIceCandidate(c)}catch{}}
    if(data.description.type==='offer'){const answer=await pc.createAnswer();await pc.setLocalDescription(answer);send({type:'signal',to:from,data:{description:pc.localDescription}})}
@@ -177,22 +190,32 @@ async function handleSignal(from,data){
  }
 }
 async function makeClientPeer(){
+ if(peer){peer.onconnectionstatechange=null;peer.close()}
+ pendingClientIce=[];
  peer=new RTCPeerConnection({iceServers});
  peer.onicecandidate=e=>{if(e.candidate)send({type:'signal',to:'host',data:{candidate:e.candidate}})};
  peer.onconnectionstatechange=()=>status('clientStatus','WebRTC: '+peer.connectionState);
+ if(localStream)await sendMic();
+}
+async function sendMic(){
+ const pc=peer,track=localStream.getAudioTracks()[0];
+ if(!pc||pc.getSenders().some(s=>s.track===track))return;
+ pc.addTrack(track,localStream);
+ const offer=await pc.createOffer();if(pc!==peer)return;
+ await pc.setLocalDescription(offer);send({type:'signal',to:'host',data:{description:pc.localDescription}});
 }
 async function toggleMic(){
  if(!clientJoined||!peer)return;
  if(localStream){const t=localStream.getAudioTracks()[0];t.enabled=!t.enabled;$('micText').textContent=t.enabled?'TẮT MICRO':'BẬT MICRO';$('micBtn').classList.toggle('danger',!t.enabled);$('micBtn').classList.toggle('secondary',t.enabled);status('micStatus',t.enabled?'Đang gửi micro đến Host.':'Micro đang mute.');return}
+ if(micBusy)return;micBusy=true;
  try{
   status('micStatus','Đang xin quyền microphone…');
   localStream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:false},video:false});
-  const track=localStream.getAudioTracks()[0];peer.addTrack(track,localStream);
   const meterCtx=new (window.AudioContext||window.webkitAudioContext)();await meterCtx.resume();const src=meterCtx.createMediaStreamSource(localStream);const ana=meterCtx.createAnalyser();ana.fftSize=256;src.connect(ana);const data=new Uint8Array(ana.fftSize);
   const draw=()=>{if(!localStream)return;ana.getByteTimeDomainData(data);let sum=0;for(const v of data){const x=(v-128)/128;sum+=x*x}$('clientMeter').style.width=Math.min(100,Math.sqrt(sum/data.length)*260)+'%';requestAnimationFrame(draw)};draw();
-  const offer=await peer.createOffer();await peer.setLocalDescription(offer);send({type:'signal',to:'host',data:{description:peer.localDescription}});
+  await sendMic();
   $('micText').textContent='TẮT MICRO';$('micBtn').classList.remove('danger');$('micBtn').classList.add('secondary');status('micStatus','Đang gửi micro đến Host.');
- }catch(e){status('micStatus','Không mở được micro: '+e.message)}
+ }catch(e){status('micStatus','Không mở được micro: '+e.message)}finally{micBusy=false}
 }
 function startMasterMeter(){const data=new Uint8Array(masterAnalyser.fftSize);const draw=()=>{if(!masterAnalyser)return;masterAnalyser.getByteTimeDomainData(data);let sum=0;for(const v of data){const x=(v-128)/128;sum+=x*x}$('masterMeter').style.width=Math.min(100,Math.sqrt(sum/data.length)*250)+'%';masterRaf=requestAnimationFrame(draw)};draw()}
 $('masterVol').addEventListener('input',e=>{const v=Number(e.target.value);$('masterVolOut').textContent=v+'%';if(masterGain&&audioCtx)masterGain.gain.setTargetAtTime(v/100,audioCtx.currentTime,.025)});
