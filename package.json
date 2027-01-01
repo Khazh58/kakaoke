@@ -1,8 +1,8 @@
 {
-  "name": "karaoke-link-v2",
-  "version": "2.0.0",
+  "name": "karaoke-link",
+  "version": "3.0.0",
   "private": true,
-  "description": "Karaoke Link WebRTC signaling and PWA MVP",
+  "description": "Karaoke Link WebRTC signaling and real-time Web Audio DSP mixer",
   "main": "server.js",
   "scripts": {
     "start": "node server.js"
