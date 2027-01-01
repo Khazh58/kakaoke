@@ -272,43 +272,4 @@ function shutdown() {
 }
 
 process.on('SIGTERM', shutdown);
-process.on('SIGINT', shutdown);const express = require('express');
-const http = require('http');
-const WebSocket = require('ws');
-const crypto = require('crypto');
-
-const app = express();
-app.disable('x-powered-by');
-app.use(express.static('public', { extensions: ['html'] }));
-app.get('/health', (_req, res) => res.json({ ok: true, service: 'karaoke-link', rooms: rooms.size }));
-const server = http.createServer(app);
-const wss = new WebSocket.Server({ server, path: '/ws', maxPayload: 64 * 1024 });
-const rooms = new Map();
-const clients = new Map();
-
-function send(ws, data) {
-  if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(data));
-}
-function makeCode() { return 'KL-' + crypto.randomInt(100000, 1000000); }
-function leave(ws) {
-  const info = clients.get(ws);
-  if (!info) return;
-  const room = rooms.get(info.room);
-  if (room) {
-    if (info.role === 'host') {
-      for (const entry of room.clients.values()) send(entry.ws, { type: 'error', message: 'Host đã ngắt kết nối.' });
-      rooms.delete(info.room);
-    } else {
-      room.clients.delete(info.id);
-      send(room.host, { type: 'peer-left', peerId: info.id });
-    }
-  }
-  clients.delete(ws);
-}
-wss.on('connection', ws => {
-  ws.on('message', raw => {
-    let msg;
-    try { msg = JSON.parse(raw.toString()); } catch { return; }
-    if (msg.type === 'create-room') {
-      leave(ws);
-      let code;
+process.on('SIGINT', shutdown);
