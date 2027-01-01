@@ -1,25 +1,29 @@
-# Karaoke Link V2 — WebRTC MVP
+# Karaoke Link V3 — real WebRTC + DSP MVP
 
-## What this build does
-- Serves the responsive web app, installable PWA manifest/service worker, and WebSocket signaling from one HTTPS origin.
-- Host creates a room and gets a shareable QR/link.
-- Client joins with a room code, grants microphone permission, and sends audio to Host using WebRTC.
-- Host receives and plays each remote microphone through Web Audio gain nodes.
-- Host does not send a mixed audio stream back to clients (mix-minus topology).
+## Included
+- One Node.js service serves the website and WebSocket signaling on the same HTTPS origin.
+- Host creates a room; clients join using a QR/link or room code.
+- Client microphones stream to the Host using WebRTC.
+- Host applies per-client Web Audio DSP: input gain, channel volume, low-shelf bass, high-shelf treble, dynamics compressor, delay/feedback echo, convolution reverb, and a real AudioWorklet noise gate (with analyser-based fallback).
+- Mix-minus topology: client microphone streams are sent to the Host only; no master mix is sent back to clients.
+- PWA manifest and service worker.
 
-## Deploy to Render
-1. Create a GitHub repository and upload the contents of this folder.
-2. In Render, create a new Blueprint from the repository (uses `render.yaml`), or create a Node Web Service manually.
-3. Build command: `npm install`
-4. Start command: `npm start`
-5. Open the Render HTTPS URL on the Xiaomi tablet.
-6. Press **Tạo phòng**, then scan the QR with another phone.
-7. On the phone, press **Kết nối làm micro**, then **BẬT MICRO**.
+## Deploy on Render
+1. Push the contents of this project to the root of the GitHub repository.
+2. Create a Render Web Service connected to that repository.
+3. Root Directory: leave blank.
+4. Build Command: `npm install`.
+5. Start Command: `npm start`.
+6. Select a plan and deploy.
+7. Open the HTTPS service URL on the Host tablet, create a room, then open the client link on another phone.
 
-## Important limitations
-- This MVP uses public STUN servers only. Devices on restrictive NAT/mobile networks may need a TURN server. For reliable cross-network use, configure TURN credentials and add them to `iceServers` in `public/index.html`.
-- The Host page must stay open and awake. Mobile browser backgrounding can suspend audio/network activity.
-- The host audio output uses the tablet's default browser audio output. Connect the tablet to Maono G1 Neo via a compatible USB-C audio connection and verify Android routes browser audio to it.
-- YouTube is not captured by this web app. It remains a separate app/tab; Android may mix both apps to the same output, depending on audio focus and device routing.
-- The Client's microphone uses echo cancellation and noise suppression. For loud karaoke speakers, use headphones or position the phone away from the speaker.
-- This is an MVP, not a production-hardened service. Room state is in memory and disappears if the server restarts. Add authentication/rate limits before public use.
+## Important limitations / test notes
+- This is an MVP implementation; it has not been acoustically tested on the user's Xiaomi tablet or Maono G1 Neo.
+- Public STUN servers are configured. Some networks require a TURN server for reliable connectivity.
+- Keep the Host browser foregrounded and screen awake. Mobile browser power management can suspend real-time audio.
+- Browser audio is output to the Android-selected output device. USB audio routing to Maono G1 Neo must be verified on the actual tablet.
+- YouTube audio is not captured by the web app. It remains an independent app/tab; Android/device routing must send both apps to the same output.
+- Echo is an audible delay/feedback effect; it is distinct from acoustic echo cancellation on the Client microphone.
+- Voice pitch shifting is not included in this version.
+- Do not use loudspeaker monitoring close to the client phone microphone; use distance/headphones to prevent acoustic feedback.
+- For public production, add room authentication, abuse/rate limits, TURN credentials, and monitoring.
