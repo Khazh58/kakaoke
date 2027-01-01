@@ -1,6 +1,186 @@
 <!doctype html>
 <html lang="vi">
 <head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#101827">
+<link rel="manifest" href="/manifest.json">
+<title>Karaoke Link · Wireless Mixer</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1220;--panel:#151f31;--panel2:#1d2b40;--line:#30425d;--text:#f5f7fb;--muted:#9eafc5;--mint:#5eead4;--red:#fb7185;--amber:#fbbf24}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 80% -10%,#1d3b59,transparent 38%),var(--bg);color:var(--text);font:15px/1.45 system-ui,-apple-system,Segoe UI,sans-serif}
+.wrap{max-width:980px;margin:auto;padding:16px 13px 42px}.top,.row{display:flex;align-items:center;justify-content:space-between;gap:10px}.brand{display:flex;align-items:center;gap:10px}.logo{width:42px;height:42px;border-radius:14px;background:linear-gradient(135deg,var(--mint),#60a5fa);display:grid;place-items:center;color:#07111d;font-size:23px;font-weight:900}.brand h1{font-size:20px;margin:0}.muted{color:var(--muted)}.small{font-size:12px}.pill{border:1px solid #286b61;background:#123b39;color:#a4f5e7;border-radius:99px;padding:5px 10px;font-size:11px;font-weight:800}.hero,.card{margin-top:14px;border:1px solid var(--line);border-radius:18px;background:rgba(21,31,49,.96);padding:16px}.hero{background:linear-gradient(135deg,#1b304a,#131d2e)}h2{font-size:clamp(24px,5vw,34px);margin:0 0 5px}h3{margin:0 0 12px;font-size:17px}.tabs,.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}button{border:0;border-radius:11px;padding:11px 14px;background:var(--mint);color:#07111d;font-weight:800;font-size:14px;cursor:pointer}button.secondary{background:#263750;color:var(--text);border:1px solid var(--line)}button.danger{background:#512635;color:#ffe5eb}button:disabled{opacity:.45}.tab{background:#263750;color:var(--muted)}.tab.active{background:var(--mint);color:#07111d}.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}.field{display:grid;gap:6px;margin:11px 0}.field label{font-size:13px;color:#c7d3e3;font-weight:700}input{width:100%;border:1px solid var(--line);border-radius:10px;background:#0e1727;color:white;padding:11px;font:inherit}.code{font-size:clamp(32px,8vw,46px);font-weight:900;letter-spacing:.1em;text-align:center;padding:12px}.qr{background:white;border-radius:12px;min-height:180px;display:grid;place-items:center;padding:10px;color:#111}.qr img{width:170px;height:170px}.notice{border:1px solid #6d572b;background:#332b1a;color:#f8df9f;padding:11px;border-radius:11px;font-size:13px}.notice.ok{border-color:#246b61;background:#123b35;color:#b9f7e9}.status{font-size:13px;color:var(--muted);margin:8px 0}.hidden{display:none!important}.device{border:1px solid var(--line);background:#101a2a;border-radius:13px;padding:12px;margin:9px 0}.devicehead{display:flex;align-items:center;justify-content:space-between;gap:8px}.device h4{margin:0;font-size:15px}.state{font-size:11px;color:var(--mint)}.control{display:grid;grid-template-columns:92px 1fr 38px;align-items:center;gap:8px;margin:10px 0}.control label{font-size:12px;color:#c8d5e6}.control output{text-align:right;font-variant-numeric:tabular-nums;font-size:12px;color:var(--mint)}input[type=range]{padding:0;height:22px;accent-color:var(--mint);border:0;background:transparent}.meter{height:7px;border-radius:20px;background:#26364d;overflow:hidden;margin-top:8px}.meter span{display:block;height:100%;width:0;background:linear-gradient(90deg,#34d399,#bef264)}.sectiontitle{font-size:11px;letter-spacing:.1em;color:#7f94ae;font-weight:900;margin:14px 0 5px}.footer{text-align:center;color:#8495ad;font-size:12px;margin-top:20px}
+@media(max-width:680px){.grid{grid-template-columns:1fr}.wrap{padding:12px 10px 30px}.hero,.card{padding:14px}.control{grid-template-columns:82px 1fr 34px}}
+</style>
+</head>
+<body><div class="wrap">
+<header class="top"><div class="brand"><div class="logo">♫</div><div><div class="small muted">WIRELESS KARAOKE MIXER</div><h1>Karaoke Link</h1></div></div><span class="pill" id="serverPill">CONNECTING</span></header>
+<section class="hero"><h2>Micro không dây · Mixer thật</h2><div class="muted">Xiaomi Tablet làm Host · iPhone/Android gửi micro qua WebRTC · Xử lý DSP tại Host.</div><div class="tabs"><button class="tab active" id="hostTab">Máy A · Host</button><button class="tab" id="clientTab">Điện thoại · Micro</button></div></section>
+<main id="hostView">
+<div class="grid">
+<section class="card"><h3>Phòng karaoke</h3><div class="status" id="hostStatus">Đang kết nối signaling…</div><div class="code" id="roomCode">------</div><div class="actions"><button id="createBtn">Tạo phòng</button><button class="secondary" id="copyBtn" disabled>Sao chép link</button></div><div class="field"><label>Link mời</label><input id="invite" readonly placeholder="Tạo phòng để nhận link"></div><div class="qr" id="qr">QR sẽ xuất hiện sau khi tạo phòng</div><p class="muted small">Giữ Host mở và không khóa màn hình. Client quét QR, nhập tên, bật micro.</p></section>
+<section class="card"><h3>Micro đang kết nối <span id="clientCount">(0)</span></h3><div id="clients"><div class="device muted">Chưa có micro</div></div><div class="notice ok">Mix-minus: Host chỉ nhận micro; không gửi master audio ngược về Client.</div></section>
+</div>
+<section class="card"><h3>Master output</h3><div class="control"><label>Master volume</label><input id="masterVol" type="range" min="0" max="150" value="100"><output id="masterVolOut">100%</output></div><div class="meter"><span id="masterMeter"></span></div><p class="muted small">Âm thanh xử lý được phát qua đầu ra mặc định của tablet. Kết nối Maono G1 Neo qua USB-C và xác nhận Android chọn đúng USB audio output.</p><div class="notice">YouTube vẫn phát độc lập trong ứng dụng/tab riêng. Website không thu hoặc trộn trực tiếp âm thanh YouTube; Android phải định tuyến cả hai nguồn ra cùng thiết bị âm thanh.</div></section>
+<section class="card"><h3>Trạng thái DSP</h3><div id="dspStatus" class="status">DSP sẵn sàng khi micro đầu tiên kết nối.</div><div class="muted small">Echo = delay có feedback. Reverb = convolution reverb. EQ = bộ lọc low/high shelf. Compressor = DynamicsCompressorNode. Noise Gate = AudioWorklet, có fallback gate điều khiển bằng analyser.</div></section>
+</main>
+<main id="clientView" class="hidden">
+<div class="grid"><section class="card"><h3>Tham gia phòng</h3><div class="field"><label>Mã phòng</label><input id="joinCode" placeholder="KL-123456" maxlength="12"></div><div class="field"><label>Tên hiển thị</label><input id="clientName" placeholder="Tên của bạn" maxlength="24"></div><button id="joinBtn" style="width:100%">Tham gia phòng</button><div class="status" id="clientStatus">Chưa kết nối.</div></section>
+<section class="card"><h3>Microphone</h3><button id="micBtn" class="danger" style="width:100%;min-height:120px" disabled>🎙<br><span id="micText">BẬT MICRO</span></button><div class="meter"><span id="clientMeter"></span></div><div class="status" id="micStatus">Micro đang tắt. Chỉ bật sau khi tham gia phòng.</div><p class="muted small">Cho phép microphone khi trình duyệt hỏi. Đặt điện thoại xa loa hoặc dùng tai nghe để giảm hú/rò tiếng.</p></section></div>
+</main>
+<section class="card"><h3>Thông tin kết nối</h3><div id="techStatus" class="status">Đang khởi tạo…</div><div class="muted small">Bản MVP dùng STUN công khai. Một số mạng di động/NAT nghiêm ngặt cần TURN server để kết nối ổn định.</div></section>
+<div class="footer">Karaoke Link V3 · WebRTC + Web Audio DSP · PWA</div>
+</div>
+<script>
+(()=>{'use strict';
+const $=id=>document.getElementById(id);
+const params=new URLSearchParams(location.search);
+const role=params.get('role')==='client'?'client':'host';
+let ws=null,room=params.get('room')||'',peer=null,localStream=null,clientJoined=false;
+let hostPeers=new Map(),channels=new Map(),pendingHostIce=new Map(),earlyHostSignals=new Map(),pendingClientIce=[],peerNames=new Map();
+let audioCtx=null,masterGain=null,masterAnalyser=null,masterRaf=0,gateModuleReady=false;
+const iceServers=[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'}];
+
+function status(id,msg){$(id).textContent=msg}
+function setView(r){const h=r==='host';$('hostView').classList.toggle('hidden',!h);$('clientView').classList.toggle('hidden',h);$('hostTab').classList.toggle('active',h);$('clientTab').classList.toggle('active',!h)}
+function wsUrl(){return (location.protocol==='https:'?'wss://':'ws://')+location.host+'/ws'}
+function send(data){if(ws&&ws.readyState===WebSocket.OPEN)ws.send(JSON.stringify(data))}
+function connectSignal(){
+ ws=new WebSocket(wsUrl());
+ ws.onopen=()=>{$('serverPill').textContent='SERVER ONLINE';status('techStatus','Đã kết nối signaling server.');if(role==='host')status('hostStatus','Server sẵn sàng. Nhấn Tạo phòng.');else status('clientStatus','Server sẵn sàng. Nhập mã phòng để tham gia.')};
+ ws.onclose=()=>{$('serverPill').textContent='RECONNECTING';status('techStatus','Mất kết nối signaling. Đang thử lại…');setTimeout(connectSignal,2200)};
+ ws.onerror=()=>{$('serverPill').textContent='SERVER ERROR'};
+ ws.onmessage=async ev=>{let m;try{m=JSON.parse(ev.data)}catch{return}
+  try{
+   if(m.type==='room-created'){room=m.room;updateInvite();status('hostStatus','Phòng đã tạo. Chờ người tham gia.')}
+   else if(m.type==='joined'){clientJoined=true;status('clientStatus','Đã vào phòng '+m.room+'. Bấm BẬT MICRO để gửi giọng hát.');$('micBtn').disabled=false;await makeClientPeer()}
+   else if(m.type==='peer-joined'&&role==='host'){peerNames.set(m.peerId,m.name||'Micro');await makeHostPeer(m.peerId,m.name||'Micro')}
+   else if(m.type==='signal'){await handleSignal(m.from,m.data)}
+   else if(m.type==='peer-left'&&role==='host'){removeHostPeer(m.peerId)}
+   else if(m.type==='error'){status(role==='host'?'hostStatus':'clientStatus',m.message)}
+  }catch(e){status('techStatus','Lỗi xử lý tín hiệu: '+e.message)}
+ };
+}
+function updateInvite(){
+ const u=new URL(location.href);u.search='?role=client&room='+encodeURIComponent(room);
+ $('roomCode').textContent=room;$('invite').value=u.toString();$('copyBtn').disabled=false;
+ $('qr').innerHTML='';const img=document.createElement('img');img.alt='QR tham gia phòng';img.src='https://api.qrserver.com/v1/create-qr-code/?size=220x220&data='+encodeURIComponent(u.toString());$('qr').append(img);
+}
+async function ensureAudio(){
+ if(!audioCtx){const C=window.AudioContext||window.webkitAudioContext;if(!C)throw new Error('Trình duyệt không hỗ trợ Web Audio API');audioCtx=new C({latencyHint:'interactive'});masterGain=audioCtx.createGain();masterGain.gain.value=1;masterAnalyser=audioCtx.createAnalyser();masterAnalyser.fftSize=256;masterGain.connect(masterAnalyser);masterAnalyser.connect(audioCtx.destination);startMasterMeter()}
+ if(audioCtx.state!=='running')await audioCtx.resume();
+ try{if(audioCtx.audioWorklet&&!gateModuleReady){await audioCtx.audioWorklet.addModule('/gate-processor.js');gateModuleReady=true}}catch(e){gateModuleReady=false}
+}
+async function createRoom(){try{await ensureAudio();if(!ws||ws.readyState!==1){status('hostStatus','Signaling server chưa kết nối.');return}send({type:'create-room'})}catch(e){status('hostStatus','Không khởi tạo được âm thanh: '+e.message)}}
+async function makeHostPeer(id,name){
+ const pc=new RTCPeerConnection({iceServers});hostPeers.set(id,pc);
+ pc.onicecandidate=e=>{if(e.candidate)send({type:'signal',to:id,data:{candidate:e.candidate}})};
+ pc.ontrack=e=>{const stream=e.streams&&e.streams[0];if(stream)attachChannel(id,name,stream).catch(err=>status('dspStatus','DSP lỗi: '+err.message))};
+ pc.onconnectionstatechange=renderClients;
+ pc.oniceconnectionstatechange=renderClients;
+ renderClients();
+ const early=earlyHostSignals.get(id)||[];earlyHostSignals.delete(id);
+ for(const payload of early)await handleSignal(id,payload);
+}
+function makeImpulse(ctx,seconds=2.4,decay=2.4){
+ const rate=ctx.sampleRate,length=Math.floor(rate*seconds),buffer=ctx.createBuffer(2,length,rate);
+ for(let ch=0;ch<2;ch++){const d=buffer.getChannelData(ch);for(let i=0;i<length;i++){const t=i/length;d[i]=(Math.random()*2-1)*Math.pow(1-t,decay)}}
+ return buffer;
+}
+async function attachChannel(id,name,stream){
+ await ensureAudio();if(channels.has(id))return;
+ const ctx=audioCtx,source=ctx.createMediaStreamSource(stream);
+ const input=ctx.createGain();input.gain.value=1;
+ let gate,gateAnalyser=null,gateTimer=null;
+ if(gateModuleReady){gate=new AudioWorkletNode(ctx,'noise-gate',{numberOfInputs:1,numberOfOutputs:1,outputChannelCount:[1],processorOptions:{threshold:0.012,attack:0.015,release:0.18}})}
+ else {gate=ctx.createGain();gate.gain.value=1;gateAnalyser=ctx.createAnalyser();gateAnalyser.fftSize=256;input.connect(gateAnalyser)}
+ const bass=ctx.createBiquadFilter();bass.type='lowshelf';bass.frequency.value=180;bass.gain.value=0;
+ const treble=ctx.createBiquadFilter();treble.type='highshelf';treble.frequency.value=3500;treble.gain.value=0;
+ const compressor=ctx.createDynamicsCompressor();compressor.threshold.value=-20;compressor.knee.value=18;compressor.ratio.value=3;compressor.attack.value=.008;compressor.release.value=.22;
+ const dry=ctx.createGain();dry.gain.value=1;
+ const echoDelay=ctx.createDelay(1.5);echoDelay.delayTime.value=.28;
+ const echoFeedback=ctx.createGain();echoFeedback.gain.value=.28;
+ const echoLevel=ctx.createGain();echoLevel.gain.value=0;
+ const convolver=ctx.createConvolver();convolver.buffer=makeImpulse(ctx);
+ const reverbLevel=ctx.createGain();reverbLevel.gain.value=0;
+ const channelGain=ctx.createGain();channelGain.gain.value=1;
+ source.connect(input);input.connect(gate);gate.connect(bass);bass.connect(treble);treble.connect(compressor);
+ compressor.connect(dry);dry.connect(channelGain);
+ compressor.connect(echoDelay);echoDelay.connect(echoFeedback);echoFeedback.connect(echoDelay);echoDelay.connect(echoLevel);echoLevel.connect(channelGain);
+ compressor.connect(convolver);convolver.connect(reverbLevel);reverbLevel.connect(channelGain);
+ channelGain.connect(masterGain);
+ const ch={id,name,source,input,gate,gateAnalyser,bass,treble,compressor,dry,echoDelay,echoFeedback,echoLevel,convolver,reverbLevel,channelGain,stream,gateTimer,settings:{volume:100,echo:0,reverb:0,bass:50,treble:50,gain:100,threshold:12},muted:false};
+ channels.set(id,ch);if(gateAnalyser)startFallbackGate(ch);
+ renderClients();status('dspStatus','DSP hoạt động: '+channels.size+' kênh micro đang xử lý.');
+}
+function startFallbackGate(ch){
+ const data=new Uint8Array(ch.gateAnalyser.fftSize);
+ ch.gateTimer=setInterval(()=>{if(!channels.has(ch.id))return;ch.gateAnalyser.getByteTimeDomainData(data);let sum=0;for(const v of data){const x=(v-128)/128;sum+=x*x}const rms=Math.sqrt(sum/data.length);const open=rms>ch.settings.threshold/1000;ch.gate.gain.setTargetAtTime(open?1:0,audioCtx.currentTime,.025)},35);
+}
+function updateChannel(ch,key,value){
+ const v=Number(value),now=audioCtx.currentTime;ch.settings[key]=v;
+ if(key==='volume')ch.channelGain.gain.setTargetAtTime(ch.muted?0:v/100,now,.025);
+ if(key==='gain')ch.input.gain.setTargetAtTime(v/100,now,.025);
+ if(key==='echo'){ch.echoLevel.gain.setTargetAtTime(v/100*.55,now,.03);ch.echoFeedback.gain.setTargetAtTime(Math.min(.72,.12+v/100*.48),now,.03)}
+ if(key==='reverb')ch.reverbLevel.gain.setTargetAtTime(v/100*.55,now,.03);
+ if(key==='bass')ch.bass.gain.setTargetAtTime((v-50)*.24,now,.03);
+ if(key==='treble')ch.treble.gain.setTargetAtTime((v-50)*.24,now,.03);
+ if(key==='threshold'&&ch.gate.parameters){ch.gate.parameters.get('threshold').setTargetAtTime(v/1000,now,.03)}
+}
+function controlMarkup(ch,key,label,min,max,value,unit='%'){
+ const wrap=document.createElement('div');wrap.className='control';
+ const lab=document.createElement('label');lab.textContent=label;
+ const slider=document.createElement('input');slider.type='range';slider.min=min;slider.max=max;slider.value=value;slider.step=1;
+ const out=document.createElement('output');out.textContent=value+unit;
+ slider.addEventListener('input',()=>{out.textContent=slider.value+unit;updateChannel(ch,key,slider.value)});
+ wrap.append(lab,slider,out);return wrap;
+}
+function renderClients(){
+ const box=$('clients');box.innerHTML='';let count=0;
+ for(const [id,pc] of hostPeers){const state=pc.connectionState;if(state==='closed'||state==='failed')continue;count++;
+  const ch=channels.get(id);const card=document.createElement('div');card.className='device';
+  const head=document.createElement('div');head.className='devicehead';
+  const title=document.createElement('h4');title.textContent=ch?ch.name:(peerNames.get(id)||hostPeerName(id)||'Micro');
+  const st=document.createElement('span');st.className='state';st.textContent=state+(ch?' · DSP ON':' · chờ audio');
+  head.append(title,st);card.append(head);
+  if(ch){
+   card.append(controlMarkup(ch,'volume','Volume',0,150,ch.settings.volume));
+   card.append(controlMarkup(ch,'gain','Mic Gain',0,200,ch.settings.gain));
+   card.append(controlMarkup(ch,'echo','Echo',0,100,ch.settings.echo));
+   card.append(controlMarkup(ch,'reverb','Reverb',0,100,ch.settings.reverb));
+   card.append(controlMarkup(ch,'bass','Bass',0,100,ch.settings.bass));
+   card.append(controlMarkup(ch,'treble','Treble',0,100,ch.settings.treble));
+   card.append(controlMarkup(ch,'threshold','Gate',0,40,ch.settings.threshold));
+   const mute=document.createElement('button');mute.className='secondary';mute.textContent=ch.muted?'Bật tiếng':'Mute micro';mute.onclick=()=>{ch.muted=!ch.muted;ch.channelGain.gain.setTargetAtTime(ch.muted?0:ch.settings.volume/100,audioCtx.currentTime,.02);mute.textContent=ch.muted?'Bật tiếng':'Mute micro'};card.append(mute);
+  }else{const p=document.createElement('div');p.className='status';p.textContent='Đang chờ luồng microphone…';card.append(p)}
+  box.append(card);
+ }
+ $('clientCount').textContent='('+count+')';if(!count)box.innerHTML='<div class="device muted">Chưa có micro</div>';
+}
+function hostPeerName(id){return 'Micro '+String(id).slice(0,4)}
+function removeHostPeer(id){
+ const pc=hostPeers.get(id);if(pc)pc.close();hostPeers.delete(id);
+ const ch=channels.get(id);if(ch){if(ch.gateTimer)clearInterval(ch.gateTimer);try{ch.source.disconnect();ch.input.disconnect();ch.gate.disconnect();ch.bass.disconnect();ch.treble.disconnect();ch.compressor.disconnect();ch.dry.disconnect();ch.echoDelay.disconnect();ch.echoFeedback.disconnect();ch.echoLevel.disconnect();ch.convolver.disconnect();ch.reverbLevel.disconnect();ch.channelGain.disconnect()}catch{}channels.delete(id)}
+ renderClients();status('dspStatus','DSP hoạt động: '+channels.size+' kênh micro.');
+}
+async function handleSignal(from,data){
+ if(role==='host'){
+  const pc=hostPeers.get(from);if(!pc){const q=earlyHostSignals.get(from)||[];q.push(data);earlyHostSignals.set(from,q);return}
+  if(data.description){await pc.setRemoteDescription(data.description);const q=pendingHostIce.get(from)||[];pendingHostIce.delete(from);for(const c of q){try{await pc.addIceCandidate(c)}catch{}}
+   if(data.description.type==='offer'){const answer=await pc.createAnswer();await pc.setLocalDescription(answer);send({type:'signal',to:from,data:{description:pc.localDescription}})}
+  }else if(data.candidate){if(pc.remoteDescription){try{await pc.addIceCandidate(data.candidate)}catch{}}else{const q=pendingHostIce.get(from)||[];q.push(data.candidate);pendingHostIce.set(from,q)}}
+ }else{
+  if(!peer)return;
+  if(data.description){await peer.setRemoteDescription(data.description);for(const c of pendingClientIce){try{await peer.addIceCandidate(c)}catch{}}pendingClientIce=[];
+   if(data.description.type==='offer'){const answer=await peer.createAnswer();await peer.setLocalDescription(answer);send({type:'signal',to:'host',data:{description:peer.localDescription}})}
+  }else if(data.candidate){if(peer.remoteDescription){try{await peer.addIceCandidate(data.candidate)}catch{}}else pendingClientIce.push(data.candidate)}
+ }
+}
+async function makeClientPeer(){
+ peer=new RTCPeerConnection({iceServers});
+ peer.onicecandidate=e=>{if(e.cand<!doctype html>
+<html lang="vi">
+<head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#101827"><link rel="manifest" href="/manifest.json"><title>Karaoke Link</title>
 <style>
@@ -69,55 +249,3 @@ async function makeHostPeer(id,name){
  const early=earlyHostSignals.get(id)||[];earlyHostSignals.delete(id);for(const payload of early)await handleSignal(id,payload);
 }
 async function makeClientPeer(){
- peer=new RTCPeerConnection({iceServers});
- peer.onicecandidate=e=>{if(e.candidate)send({type:'signal',to:'host',data:{candidate:e.candidate}})};
- peer.onconnectionstatechange=()=>setStatus('clientStatus','WebRTC: '+peer.connectionState);
-}
-async function handleSignal(from,data){
- if(role==='host'){
-  const pc=hostPeers.get(from);if(!pc){const q=earlyHostSignals.get(from)||[];q.push(data);earlyHostSignals.set(from,q);return}
-  if(data.description){
-   await pc.setRemoteDescription(data.description);
-   const queued=pendingHostIce.get(from)||[];for(const c of queued){try{await pc.addIceCandidate(c)}catch{}}pendingHostIce.delete(from);
-   if(data.description.type==='offer'){const a=await pc.createAnswer();await pc.setLocalDescription(a);send({type:'signal',to:from,data:{description:pc.localDescription}})}
-  }else if(data.candidate){
-   if(pc.remoteDescription){try{await pc.addIceCandidate(data.candidate)}catch{}}
-   else{const q=pendingHostIce.get(from)||[];q.push(data.candidate);pendingHostIce.set(from,q)}
-  }
- }else{
-  if(!peer)return;
-  if(data.description){
-   await peer.setRemoteDescription(data.description);
-   for(const c of pendingClientIce){try{await peer.addIceCandidate(c)}catch{}}pendingClientIce=[];
-   if(data.description.type==='offer'){const a=await peer.createAnswer();await peer.setLocalDescription(a);send({type:'signal',to:'host',data:{description:peer.localDescription}})}
-  }else if(data.candidate){
-   if(peer.remoteDescription){try{await peer.addIceCandidate(data.candidate)}catch{}}
-   else pendingClientIce.push(data.candidate);
-  }
- }
-}
-function renderClients(){
- const box=$('clients');box.innerHTML='';let n=0;
- for(const [id,pc] of hostPeers){if(pc.connectionState==='closed'||pc.connectionState==='failed'||pc.connectionState==='disconnected')continue;n++;
-  const item=document.createElement('div');item.className='device';
-  const label=document.createElement('span');label.textContent=(hostAudio.get(id)?.name||'Micro')+' · '+pc.connectionState;
-  const mute=document.createElement('button');mute.className='secondary';mute.textContent=hostAudio.get(id)?.gain.gain.value===0?'Bật tiếng':'Mute';
-  mute.onclick=()=>{const g=hostAudio.get(id)?.gain;if(g){g.gain.value=g.gain.value?0:1;mute.textContent=g.gain.value?'Mute':'Bật tiếng'}};
-  item.append(label,mute);box.append(item);
- }
- if(!n)box.innerHTML='<div class="device muted">Chưa có micro</div>';$('count').textContent='('+n+')';
-}
-function removeHostPeer(id){const pc=hostPeers.get(id);if(pc)pc.close();hostPeers.delete(id);const a=hostAudio.get(id);if(a)a.gain.disconnect();hostAudio.delete(id);renderClients()}
-function startMeter(){const C=window.AudioContext||window.webkitAudioContext;const ctx=new C();const src=ctx.createMediaStreamSource(localStream);analyser=ctx.createAnalyser();analyser.fftSize=256;src.connect(analyser);const arr=new Uint8Array(analyser.frequencyBinCount);const draw=()=>{if(!analyser)return;analyser.getByteTimeDomainData(arr);let s=0;for(const v of arr){const x=(v-128)/128;s+=x*x}const rms=Math.sqrt(s/arr.length);$('meter').style.width=Math.min(100,rms*260)+'%';meterRAF=requestAnimationFrame(draw)};draw();audioCtx=ctx}
-function stopMic(){if(localStream)localStream.getTracks().forEach(t=>t.stop());localStream=null;if(peer){peer.close();peer=null}if(audioCtx){audioCtx.close();audioCtx=null}analyser=null;cancelAnimationFrame(meterRAF);$('micBtn').classList.add('off');$('micText').textContent='MIC ĐANG TẮT';$('micStatus').textContent='Micro đã tắt.';$('meter').style.width='0%'}
-$('hostTab').onclick=()=>setView('host');$('clientTab').onclick=()=>setView('client');
-$('createBtn').onclick=createRoom;
-$('copyBtn').onclick=async()=>{try{await navigator.clipboard.writeText($('invite').value);$('copyBtn').textContent='Đã sao chép';setTimeout(()=>$('copyBtn').textContent='Sao chép link',1200)}catch{ $('invite').select();document.execCommand('copy')}};
-$('joinBtn').onclick=()=>{const c=$('joinCode').value.trim().toUpperCase();if(!c){setStatus('clientStatus','Nhập mã phòng trước.');return}if(!ws||ws.readyState!==1){setStatus('clientStatus','Server chưa kết nối.');return}send({type:'join-room',room:c,name:$('clientName').value.trim()||'Micro'});};
-$('micBtn').onclick=async()=>{try{if(localStream){const track=localStream.getAudioTracks()[0];track.enabled=!track.enabled;$('micBtn').classList.toggle('off',!track.enabled);$('micText').textContent=track.enabled?'TẮT MICRO':'BẬT MICRO';$('micStatus').textContent=track.enabled?'Đang gửi micro đến Host.':'Micro đang mute.';return}setStatus('micStatus','Đang xin quyền microphone…');localStream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:false},video:false});startMeter();localStream.getAudioTracks().forEach(t=>peer?.addTrack(t,localStream));$('micBtn').classList.remove('off');$('micText').textContent='TẮT MICRO';$('micStatus').textContent='Đang gửi micro đến Host.';if(peer){const offer=await peer.createOffer();await peer.setLocalDescription(offer);send({type:'signal',to:'host',data:{description:peer.localDescription}})}}catch(e){setStatus('micStatus','Không mở được micro: '+e.message)}};
-if(role==='client'){setView('client');if(room)$('joinCode').value=room}else setView('host');
-if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{});
-connectSignal();
-})();
-</script>
-</body></html>
